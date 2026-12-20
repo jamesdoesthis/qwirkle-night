@@ -417,7 +417,11 @@ input[type=range] { flex: 1; height: 2.4rem; accent-color: var(--blue); }
 .score .cell .tot { font-size: 1.55rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .score .cell .gain { font-size: .86rem; color: #6b6558; font-weight: 500; margin-top: .12rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .score .cell.best { background: #fff3c2; box-shadow: 0 .12rem 0 #e9d27a; }
-.score .cell.q .gain { color: #c35f00; font-weight: 700; }
+.score .cell .gain.eq { margin: 0 0 .1rem; color: #6b6558; }
+.score .cell .gain.eq b { color: var(--ink); font-weight: 700; }
+.score .cell .gain.eq .pv { color: #8b8372; }
+.score .cell .qs { color: #c35f00; font-weight: 700; }
+.score .cell.q .gain.eq b { color: #c35f00; }
 .score .cell.sw { background: #f1ebe0; }
 .score .cell.sw .gain { font-style: italic; }
 .score .cell.none { background: transparent; box-shadow: none; color: #b8ae9a; display: grid; place-items: center; }
@@ -2024,17 +2028,23 @@ input[type=range] { flex: 1; height: 2.4rem; accent-color: var(--blue); }
       root.appendChild(now);
 
       var body = h('div', { class: 'st-body' });
-      for (var r = c.rounds - 1; r >= 0; r--) {
+      for (var r = 0; r < c.rounds; r++) {
         var partial = c.rows[r].indexOf(null) >= 0;
         var row = h('div', { class: 'st-row', style: cols }, [
           h('div', { class: 'rl' }, [h('span', { class: 'lg' }, ['Round ' + (r + 1)]), h('span', { class: 'sh' }, ['R' + (r + 1)]), partial && o.live && r === c.rounds - 1 ? h('small', null, ['playing']) : null])
         ]);
         c.rows[r].forEach(function (cell) {
           if (!cell) { row.appendChild(h('div', { class: 'cell none' }, [h('div', { class: 'tot' }, ['\u2013'])])); return; }
-          var t = cell.turn, swap = t.kind === 'swap';
-          var gain = swap ? 'swapped' : '+' + t.pts + (t.qw ? ' \u2605' + (t.qw > 1 ? '\u00d7' + t.qw : '') : '') + (t.kind === 'out' ? ' \u2691+' + t.bonus : '');
+          var t = cell.turn, swap = t.kind === 'swap', first = r === 0;
           var cls = 'cell' + (cell.best ? ' best' : '') + (t.qw ? ' q' : '') + (swap ? ' sw' : '') + (t.edited ? ' ed' : '');
-          var kids = [h('div', { class: 'tot' }, [String(cell.tot)]), h('div', { class: 'gain' }, [gain])];
+          /* the little sum above the big number: "5 + 7 =" (points before + points this turn), so the score can be followed round by round */
+          var star = t.qw ? ' <span class="qs">\u2605' + (t.qw > 1 ? '\u00d7' + t.qw : '') + '</span>' : '';
+          var flag = t.kind === 'out' ? ' + <span class="qs">\u2691' + t.bonus + '</span>' : '';
+          var prev = cell.tot - cell.gain, eq;
+          if (swap) eq = h('div', { class: 'gain eq' }, ['swapped']);
+          else if (first) eq = (t.qw || t.kind === 'out') ? h('div', { class: 'gain eq', html: (t.qw ? star : '') + (t.kind === 'out' ? (t.qw ? ' ' : '') + '<span class="qs">\u2691 +' + t.bonus + '</span>' : '') }) : null;
+          else eq = h('div', { class: 'gain eq', html: '<span class="pv">' + prev + '</span> + <b>' + t.pts + '</b>' + star + flag + ' <span class="pv">=</span>' });
+          var kids = [eq, h('div', { class: 'tot' }, [String(cell.tot)])];
           if (o.onEdit && !swap) row.appendChild(h('button', { class: cls + ' tap', 'aria-label': 'Fix this score', onclick: function () { sfx('tap'); o.onEdit(t, g.players[cell.pi]); } }, kids));
           else row.appendChild(h('div', { class: cls }, kids));
         });
@@ -2042,7 +2052,7 @@ input[type=range] { flex: 1; height: 2.4rem; accent-color: var(--blue); }
       }
       root.appendChild(body);
       var anyOut = g.turns.some(function (t) { return t.kind === 'out'; });
-      root.appendChild(h('p', { class: 'tip' }, ['Big number = total so far. Small number = points that turn. \u2605 = Qwirkle.' + (anyOut ? ' \u2691 = went out (+6).' : '') + ' Yellow = best turn of the round.' + (o.onEdit ? ' Tap a score to fix it.' : '')]));
+      root.appendChild(h('p', { class: 'tip' }, ['Each box is a little sum: points before + points this turn = total so far. \u2605 = Qwirkle.' + (anyOut ? ' \u2691 = went out (+6).' : '') + ' Yellow = best turn of the round.' + (o.onEdit ? ' Tap a score to fix it.' : '')]));
     }
     draw(g);
     return { el: root, redraw: draw };
